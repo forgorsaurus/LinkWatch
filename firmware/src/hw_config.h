@@ -5,14 +5,20 @@
 #define ENCODER_B_PIN 33
 #define ENCODER_SW_PIN 32
 
-#define TFT_SCLK 14
-#define TFT_MOSI 13
-#define TFT_CS 15
-#define TFT_RST 4
-#define TFT_A0 16
+// #define TFT_SCLK 26
+// #define TFT_MOSI 27
+// #define TFT_CS 13
+// #define TFT_RST 12
+// #define TFT_A0 14
 
-#define W5500_SCLK 18
-#define W5500_MISO 19
-#define W5500_MOSI 23
-#define W5500_CS 5
-#define W5500_RST 17
+#define TFT_SCLK 13
+#define TFT_MOSI 12
+#define TFT_CS 26
+#define TFT_RST 27
+#define TFT_A0 14
+
+#define W5500_SCLK 19
+#define W5500_MISO 5
+#define W5500_MOSI 21
+#define W5500_CS 18
+#define W5500_RST 4 //tx2

@@ -20,20 +20,6 @@ static void header(Adafruit_ST7735 &tft, const char *right) {
   txt(tft, SCR_W - 4 - w, 3, Color::WHITE, Color::PINK, right);
 }
 
-// ---------- layar lama (stub) ----------
-void drawBootup(Adafruit_ST7735 &tft) {}
-void drawLED_ON(Adafruit_ST7735 &tft) {}
-void drawLED_OFF(Adafruit_ST7735 &tft) {}
-void drawColorBars(Adafruit_ST7735 &tft) {
-  uint16_t colors[] = { ST77XX_WHITE, ST77XX_YELLOW, ST77XX_CYAN, ST77XX_GREEN,
-                        ST77XX_MAGENTA, ST77XX_RED, ST77XX_BLUE, ST77XX_BLACK };
-  int barWidth = tft.width() / 8;
-  int height = tft.height();
-  for (int i = 0; i < 8; i++) {
-    tft.fillRect(i * barWidth, 0, barWidth, height, colors[i]);
-  }
-}
-
 // ---------- boot ----------
 void drawBootup(Adafruit_ST7735 &tft, bool w5500Ok, bool linkUp) {
   tft.fillScreen(Color::BG);
@@ -113,12 +99,16 @@ void drawIpConfigItem(Adafruit_ST7735 &tft, const IpConfigState &st, uint8_t ite
     txt(tft, 6, boxY + 2, lblFg, boxBg, IP_CFG_LABELS[itemIdx]);
     drawIpConfigOctets(tft, st, itemIdx);
   } else if (itemIdx == IP_CFG_FIELD_COUNT) {
-    // Tombol | Confirm |
+    // Tombol Confirm dengan style yang sama seperti tombol pada Menu Utama
     const bool isSel = (st.selectedItem == IP_CFG_FIELD_COUNT);
     const uint16_t bg = isSel ? Color::SEL_BG : Color::BG;
-    const uint16_t fg = isSel ? Color::YELLOW : Color::LIGHT;
-    tft.fillRect(41, 110, 78, 14, bg);
-    txt(tft, 47, 113, fg, bg, "| Confirm |");
+    const uint16_t border = isSel ? Color::PINK : Color::GRAY;
+    const uint16_t fg = isSel ? Color::YELLOW : Color::WHITE;
+    tft.fillRect(4, 109, SCR_W - 8, 16, bg);
+    tft.drawRect(4, 109, SCR_W - 8, 16, border);
+    const char *label = isSel ? "> Confirm" : "  Confirm";
+    int w = (int)strlen(label) * 6;
+    txt(tft, (SCR_W - w) / 2, 113, fg, bg, label);
   }
 }
 
@@ -132,23 +122,69 @@ void drawIpConfigScreen(Adafruit_ST7735 &tft, const IpConfigState &st) {
   }
 }
 
-// ---------- idle ----------
-void drawIdle(Adafruit_ST7735 &tft) {
+// ---------- menu utama ----------
+static const char *const MAIN_MENU_TITLES[MAIN_MENU_ITEM_COUNT] = {
+  "Mode Demo",
+  "Probe Sungguhan",
+  "Konfigurasi IP",
+};
+
+static const char *const MAIN_MENU_DESCS[MAIN_MENU_ITEM_COUNT] = {
+  "Simulasi (sim_probe)",
+  "Ethernet (W5500)",
+  "Atur IP & Jaringan",
+};
+
+void drawMainMenuItem(Adafruit_ST7735 &tft, uint8_t itemIdx, uint8_t selectedIdx) {
+  if (itemIdx >= MAIN_MENU_ITEM_COUNT) return;
+
+  const bool isSel = (itemIdx == selectedIdx);
+  const int boxY = 17 + (int)itemIdx * 31;
+  const uint16_t bg = isSel ? Color::SEL_BG : Color::BG;
+  const uint16_t border = isSel ? Color::PINK : Color::GRAY;
+  const uint16_t titleFg = isSel ? Color::YELLOW : Color::WHITE;
+  const uint16_t descFg = isSel ? Color::LIGHT : Color::GRAY;
+
+  tft.fillRect(4, boxY, SCR_W - 8, 28, bg);
+  tft.drawRect(4, boxY, SCR_W - 8, 28, border);
+
+  char line[24];
+  snprintf(line, sizeof line, "%s %s", isSel ? ">" : " ", MAIN_MENU_TITLES[itemIdx]);
+  txt(tft, 10, boxY + 4, titleFg, bg, line);
+  txt(tft, 22, boxY + 15, descFg, bg, MAIN_MENU_DESCS[itemIdx]);
+}
+
+void drawMainMenuScreen(Adafruit_ST7735 &tft, uint8_t selectedIdx) {
   tft.fillScreen(Color::BG);
-  header(tft, "SIAP");
-  txt(tft, 20, 40, Color::WHITE, Color::BG, "Tekan BOOT", 2);
-  txt(tft, 35, 62, Color::GRAY, Color::BG, "untuk Test Ping");
+  header(tft, "MENU");
+
+  for (uint8_t i = 0; i < MAIN_MENU_ITEM_COUNT; i++) {
+    drawMainMenuItem(tft, i, selectedIdx);
+  }
+
+  tft.drawFastHLine(0, 113, SCR_W, Color::GRAY);
+  txt(tft, 20, 117, Color::GRAY, Color::BG, "Putar:Pilih  Klik:OK");
+}
+
+// ---------- idle ----------
+void drawIdle(Adafruit_ST7735 &tft, size_t targetCount, ProbeMode probeMode) {
+  tft.fillScreen(Color::BG);
+  header(tft, probeMode == ProbeMode::W5500 ? "SIAP [ETH]" : "SIAP [SIM]");
+  txt(tft, 20, 34, Color::WHITE, Color::BG, "Tekan BOOT", 2);
+  txt(tft, 35, 56, Color::GRAY, Color::BG, "untuk Test Ping");
   char b[32];
   snprintf(b, sizeof b, "%u target | %ux | jeda %us",
-           (unsigned)TARGET_COUNT, (unsigned)PING_ATTEMPTS, (unsigned)(PING_INTERVAL_MS / 1000));
+           (unsigned)targetCount, (unsigned)PING_ATTEMPTS, (unsigned)(PING_INTERVAL_MS / 1000));
   int w = (int)strlen(b) * 6;
-  txt(tft, (SCR_W - w) / 2, 96, Color::LIGHT, Color::BG, b);
+  txt(tft, (SCR_W - w) / 2, 84, Color::LIGHT, Color::BG, b);
+  tft.drawFastHLine(0, 112, SCR_W, Color::GRAY);
+  txt(tft, 20, 116, Color::GRAY, Color::BG, "Klik Enc: Menu Utama");
 }
 
 // ---------- running ----------
-void drawRunningFrame(Adafruit_ST7735 &tft) {
+void drawRunningFrame(Adafruit_ST7735 &tft, ProbeMode probeMode) {
   tft.fillScreen(Color::BG);
-  header(tft, "RUN");
+  header(tft, probeMode == ProbeMode::W5500 ? "RUN [ETH]" : "RUN [SIM]");
   txt(tft, 26, 24, Color::PINK, Color::BG, "Test Ping", 2);
   txt(tft, 35, 44, Color::GRAY, Color::BG, "sedang berjalan");
   tft.drawRect(10, 92, 140, 10, Color::GRAY);
@@ -178,19 +214,20 @@ void drawResultFrame(Adafruit_ST7735 &tft, uint32_t runId) {
   tft.drawFastHLine(0, 26, SCR_W, Color::GRAY);
 }
 
-void drawResultRows(Adafruit_ST7735 &tft, const HostResult *res, size_t first) {
+void drawResultRows(Adafruit_ST7735 &tft, const HostTarget *targets, const HostResult *res,
+                    size_t targetCount, size_t first) {
   for (int line = 0; line < ROWS_VISIBLE; line++) {
     int y = ROW_Y0 + line * ROW_H;
     tft.fillRect(0, y, SCR_W, ROW_H, Color::BG);
     size_t i = first + line;
-    if (i >= TARGET_COUNT) continue;
+    if (!targets || !res || i >= targetCount) continue;
 
-    const HostTarget &t = TARGETS[i];
+    const HostTarget &t = targets[i];
     const HostResult &r = res[i];
 
     txt(tft, 0,  y + 1, Color::GRAY,  Color::BG, r.simulated ? "*" : " ");
-    txt(tft, 6,  y + 1, Color::WHITE, Color::BG, t.name);
-    txt(tft, 60, y + 1, Color::LIGHT, Color::BG, t.port);
+    txt(tft, 6,  y + 1, Color::WHITE, Color::BG, t.name ? t.name : "");
+    txt(tft, 60, y + 1, Color::LIGHT, Color::BG, t.port ? t.port : "");
 
     uint16_t sc = r.portStatus == PortStatus::UP ? Color::GREEN
                 : (r.portStatus == PortStatus::DOWN ? Color::RED : Color::GRAY);
@@ -210,13 +247,14 @@ void drawResultRows(Adafruit_ST7735 &tft, const HostResult *res, size_t first) {
   }
 }
 
-void drawResultFooter(Adafruit_ST7735 &tft, size_t first) {
+void drawResultFooter(Adafruit_ST7735 &tft, size_t targetCount, size_t first) {
   tft.drawFastHLine(0, 113, SCR_W, Color::GRAY);
   tft.fillRect(0, 114, SCR_W, 14, Color::BG);
-  txt(tft, 2, 117, Color::GRAY, Color::BG, "BOOT:ulang *=SIM");
+  txt(tft, 2, 117, Color::GRAY, Color::BG, "BOOT:Tes Enc:Menu");
+  size_t shownFirst = targetCount == 0 ? 0 : (first + 1);
   size_t last = first + ROWS_VISIBLE;
-  if (last > TARGET_COUNT) last = TARGET_COUNT;
+  if (last > targetCount) last = targetCount;
   char b[12];
-  snprintf(b, sizeof b, "%u-%u/%u", (unsigned)(first + 1), (unsigned)last, (unsigned)TARGET_COUNT);
+  snprintf(b, sizeof b, "%u-%u/%u", (unsigned)shownFirst, (unsigned)last, (unsigned)targetCount);
   txt(tft, SCR_W - 2 - (int)strlen(b) * 6, 117, Color::WHITE, Color::BG, b);
 }

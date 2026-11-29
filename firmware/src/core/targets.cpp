@@ -15,3 +15,24 @@ const HostTarget TARGETS[TARGET_COUNT] = {
   {"Srv-Web",  "Gi0/3", "10.0.2.11",     false},
   {"CCTV-1",   "Fa0/5", "10.0.3.20",     false},
 };
+
+const HostTarget REALTARGETS[] = {
+  // name       port     ip               sameSubnet
+  {"Router 1", "Gi0/0", "1.1.1.1",  true },
+  {"Router 2", "Gi0/1", "8.8.8.8",  true },
+  {"Router 3", "Gi0/1", "192.168.137.2",  true },
+};
+
+const size_t REAL_TARGET_COUNT = sizeof(REALTARGETS) / sizeof(REALTARGETS[0]);
+
+size_t countValidTargets(const HostTarget* list, size_t maxCount) {
+  if (!list) return 0;
+  size_t n = 0;
+  for (size_t i = 0; i < maxCount; i++) {
+    if (!list[i].name || !list[i].ip || list[i].name[0] == '\0' || list[i].ip[0] == '\0') {
+      break;
+    }
+    n++;
+  }
+  return n;
+}

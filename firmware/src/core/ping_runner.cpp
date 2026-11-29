@@ -2,13 +2,28 @@
 #include <Arduino.h>
 #include "app_config.h"
 
+PingRunner::PingRunner(INetProbe& probe, const HostTarget* targets, size_t targetCount)
+    : probe_(&probe), targets_(targets) {
+  configure(probe, targets, targetCount);
+}
+
+void PingRunner::configure(INetProbe& probe, const HostTarget* targets, size_t targetCount) {
+  probe_ = &probe;
+  targets_ = targets;
+  size_t valid = countValidTargets(targets, targetCount);
+  targetCount_ = valid > MAX_TARGET_COUNT ? MAX_TARGET_COUNT : valid;
+  state_ = RunState::IDLE;
+  attemptsDone_ = 0;
+  doneFlag_ = false;
+}
+
 bool PingRunner::start() {
-  if (state_ == RunState::RUNNING) return false;
+  if (state_ == RunState::RUNNING || !probe_) return false;
   runId_++;
   attemptsDone_ = 0;
-  for (size_t i = 0; i < TARGET_COUNT; i++) {
+  for (size_t i = 0; i < targetCount_; i++) {
     results_[i] = HostResult();
-    results_[i].simulated = probe_.isSimulated(i);
+    results_[i].simulated = probe_->isSimulated(i);
     rttSum_[i] = 0;
   }
   startedAt_ = millis();
@@ -23,10 +38,10 @@ void PingRunner::update() {
 }
 
 void PingRunner::doAttempt() {
-  for (size_t i = 0; i < TARGET_COUNT; i++) {
+  for (size_t i = 0; i < targetCount_; i++) {
     uint16_t rtt = 0;
     results_[i].sent++;
-    if (probe_.pingOnce(i, rtt)) {
+    if (probe_->pingOnce(i, rtt)) {
       results_[i].received++;
       rttSum_[i] += rtt;
     }
@@ -35,15 +50,20 @@ void PingRunner::doAttempt() {
 
   if (attemptsDone_ >= PING_ATTEMPTS) {
     // SNMP dibaca sekali, bersamaan dengan percobaan terakhir
-    for (size_t i = 0; i < TARGET_COUNT; i++) results_[i].portStatus = probe_.readPortStatus(i);
+    for (size_t i = 0; i < targetCount_; i++) {
+      results_[i].portStatus = probe_->readPortStatus(i);
+    }
     finalize();
   } else {
     nextAttemptAt_ += PING_INTERVAL_MS;
+    if ((int32_t)(millis() - nextAttemptAt_) > 0) {
+      nextAttemptAt_ = millis();
+    }
   }
 }
 
 void PingRunner::finalize() {
-  for (size_t i = 0; i < TARGET_COUNT; i++) {
+  for (size_t i = 0; i < targetCount_; i++) {
     HostResult& r = results_[i];
     r.reply = r.received > 0;
     r.rttMs = r.received ? (uint16_t)((rttSum_[i] + r.received / 2) / r.received) : 0;

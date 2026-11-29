@@ -26,20 +26,22 @@ struct IpConfigState {
   int8_t  editingOctet = -1;  // -1 = pilih section, 0..3 = edit oktet ke-n
 };
 
-// Layar lama (stub)
-void drawBootup(Adafruit_ST7735 &tft);
-void drawLED_ON(Adafruit_ST7735 &tft);
-void drawLED_OFF(Adafruit_ST7735 &tft);
-void drawColorBars(Adafruit_ST7735 &tft);
+// Mode probe aktif & pilihan pada Menu Utama
+enum class ProbeMode : uint8_t { DEMO = 0, W5500 = 1 };
+enum class MainMenuChoice : uint8_t { DEMO = 0, W5500 = 1, IP_CONFIG = 2 };
+constexpr uint8_t MAIN_MENU_ITEM_COUNT = 3;
 
 // Layar LinkWatch
 void drawBootup(Adafruit_ST7735 &tft, bool w5500Ok, bool linkUp);
 void drawIpConfigScreen(Adafruit_ST7735 &tft, const IpConfigState &st);
 void drawIpConfigItem(Adafruit_ST7735 &tft, const IpConfigState &st, uint8_t itemIdx);
 void drawIpConfigOctets(Adafruit_ST7735 &tft, const IpConfigState &st, uint8_t fieldIdx);
-void drawIdle(Adafruit_ST7735 &tft);
-void drawRunningFrame(Adafruit_ST7735 &tft);
+void drawMainMenuScreen(Adafruit_ST7735 &tft, uint8_t selectedIdx);
+void drawMainMenuItem(Adafruit_ST7735 &tft, uint8_t itemIdx, uint8_t selectedIdx);
+void drawIdle(Adafruit_ST7735 &tft, size_t targetCount, ProbeMode probeMode);
+void drawRunningFrame(Adafruit_ST7735 &tft, ProbeMode probeMode);
 void drawRunningProgress(Adafruit_ST7735 &tft, uint8_t done, uint8_t total, uint8_t secLeft, uint8_t pct);
 void drawResultFrame(Adafruit_ST7735 &tft, uint32_t runId);
-void drawResultRows(Adafruit_ST7735 &tft, const HostResult *res, size_t first);
-void drawResultFooter(Adafruit_ST7735 &tft, size_t first);
+void drawResultRows(Adafruit_ST7735 &tft, const HostTarget *targets, const HostResult *res,
+                    size_t targetCount, size_t first);
+void drawResultFooter(Adafruit_ST7735 &tft, size_t targetCount, size_t first);

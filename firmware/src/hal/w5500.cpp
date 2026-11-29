@@ -1,6 +1,5 @@
 #include "w5500.h"
 #include <cstring>
-#include <esp_system.h>
 
 EthModule::EthModule(int16_t cs_pin, int16_t rst_pin)
     : cs_pin(cs_pin), rst_pin(rst_pin) {
@@ -42,12 +41,10 @@ bool EthModule::init() {
 }
 
 void EthModule::init(IPAddress ip, IPAddress dns, IPAddress gw, IPAddress subnet) {
-    if (!isInitialized) {
-        hardReset();
-        Ethernet.init(cs_pin);
-        Ethernet.begin(mac, ip, dns, gw, subnet);
-        isInitialized = true;
-    }
+    hardReset();
+    Ethernet.init(cs_pin);
+    Ethernet.begin(mac, ip, dns, gw, subnet);
+    isInitialized = true;
 }
 
 bool EthModule::isHardwareConnected() {

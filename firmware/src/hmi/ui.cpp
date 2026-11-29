@@ -17,14 +17,21 @@ static IPAddress fieldToIp(const IpField &f) {
                    (uint8_t)f.octets[2], (uint8_t)f.octets[3]);
 }
 
-NetConfig Ui::promptIpConfig(RotaryEncoder &rotenc) {
+static IpField ipToField(const IPAddress &ip) {
+  return {{(int16_t)ip[0], (int16_t)ip[1], (int16_t)ip[2], (int16_t)ip[3]}};
+}
+
+static IpField bytesToField(const uint8_t b[4]) {
+  return {{(int16_t)b[0], (int16_t)b[1], (int16_t)b[2], (int16_t)b[3]}};
+}
+
+NetConfig Ui::promptIpConfig(RotaryEncoder &rotenc, const NetConfig *initial) {
   IpConfigState st;
-  // IP, DNS, Default Gateway awalnya ___.___.___.___
-  for (uint8_t i = 0; i < 3; i++) {
-    st.fields[i] = {{-1, -1, -1, -1}};
-  }
-  // Subnet Mask awalnya 255.255.255.___
-  st.fields[3] = {{255, 255, 255, -1}};
+  // Secara bawaan sudah terisi IP default (atau konfigurasi aktif terakhir)
+  st.fields[0] = (initial && initial->ipSet)      ? ipToField(initial->ip)      : bytesToField(DEFAULT_IP);
+  st.fields[1] = (initial && initial->dnsSet)     ? ipToField(initial->dns)     : bytesToField(DEFAULT_DNS);
+  st.fields[2] = (initial && initial->gatewaySet) ? ipToField(initial->gateway) : bytesToField(DEFAULT_GATEWAY);
+  st.fields[3] = (initial && initial->subnetSet)  ? ipToField(initial->subnet)  : bytesToField(DEFAULT_SUBNET);
   st.selectedItem = 0;
   st.editingOctet = -1;
 
@@ -108,6 +115,47 @@ NetConfig Ui::promptIpConfig(RotaryEncoder &rotenc) {
   return out;
 }
 
+MainMenuChoice Ui::promptMainMenu(RotaryEncoder &rotenc, MainMenuChoice initial) {
+  uint8_t selectedIdx = (uint8_t)initial;
+  if (selectedIdx >= MAIN_MENU_ITEM_COUNT) selectedIdx = 0;
+  drawMainMenuScreen(tft_, selectedIdx);
+
+  // Sinkronkan posisi awal & bersihkan event klik sisa sebelum mulai interaksi
+  int lastPos = rotenc.getPosition();
+  (void)rotenc.getButtonState();
+
+  while (true) {
+    int pos = rotenc.getPosition();
+    int d = (pos - lastPos) * SCROLL_DIR;
+    if (d != 0) {
+      lastPos = pos;
+      int nextIdx = constrain((int)selectedIdx + d, 0, (int)MAIN_MENU_ITEM_COUNT - 1);
+      if (nextIdx != (int)selectedIdx) {
+        uint8_t prevIdx = selectedIdx;
+        selectedIdx = (uint8_t)nextIdx;
+        drawMainMenuItem(tft_, prevIdx, selectedIdx);
+        drawMainMenuItem(tft_, selectedIdx, selectedIdx);
+      }
+    }
+
+    if (rotenc.getButtonState()) {
+      break;
+    }
+
+    delay(5);
+  }
+
+  MainMenuChoice choice = (MainMenuChoice)selectedIdx;
+  if (choice != MainMenuChoice::IP_CONFIG) {
+    probeMode_ = (choice == MainMenuChoice::W5500) ? ProbeMode::W5500 : ProbeMode::DEMO;
+    mode_ = Mode::NONE;
+    scroll_ = 0;
+    lastDone_ = lastSec_ = lastPct_ = -1;
+    lastPos_ = rotenc.getPosition();
+  }
+  return choice;
+}
+
 void Ui::update(const PingRunner &r, int pos) {
   Mode want = Mode::IDLE;
   if (r.state() == RunState::RUNNING)   want = Mode::RUNNING;
@@ -120,12 +168,12 @@ void Ui::update(const PingRunner &r, int pos) {
     scroll_ = 0;
     lastPos_ = pos;
     switch (mode_) {
-      case Mode::IDLE:    drawIdle(tft_); break;
-      case Mode::RUNNING: drawRunningFrame(tft_); break;
+      case Mode::IDLE:    drawIdle(tft_, r.targetCount(), probeMode_); break;
+      case Mode::RUNNING: drawRunningFrame(tft_, probeMode_); break;
       case Mode::RESULT:
         drawResultFrame(tft_, r.runId());
-        drawResultRows(tft_, r.results(), scroll_);
-        drawResultFooter(tft_, scroll_);
+        drawResultRows(tft_, r.targets(), r.results(), r.targetCount(), scroll_);
+        drawResultFooter(tft_, r.targetCount(), scroll_);
         break;
       default: break;
     }
@@ -143,13 +191,13 @@ void Ui::update(const PingRunner &r, int pos) {
     int d = (pos - lastPos_) * SCROLL_DIR;
     if (d != 0) {
       lastPos_ = pos;
-      int maxScroll = (int)TARGET_COUNT - ROWS_VISIBLE;
+      int maxScroll = (int)r.targetCount() - ROWS_VISIBLE;
       if (maxScroll < 0) maxScroll = 0;
       int ns = constrain(scroll_ + d, 0, maxScroll);
       if (ns != scroll_) {
         scroll_ = ns;
-        drawResultRows(tft_, r.results(), scroll_);
-        drawResultFooter(tft_, scroll_);
+        drawResultRows(tft_, r.targets(), r.results(), r.targetCount(), scroll_);
+        drawResultFooter(tft_, r.targetCount(), scroll_);
       }
     }
   }

@@ -15,5 +15,10 @@ struct HostTarget {
   bool sameSubnet;    // true: nanti diping sungguhan lewat W5500, false: tetap simulasi (subnet lain)
 };
 
-constexpr size_t TARGET_COUNT = 12;
+constexpr size_t MAX_TARGET_COUNT = 32;
+constexpr size_t TARGET_COUNT     = 12;
 extern const HostTarget TARGETS[TARGET_COUNT];
+extern const HostTarget REALTARGETS[];
+extern const size_t REAL_TARGET_COUNT;
+
+size_t countValidTargets(const HostTarget* list, size_t maxCount);
